@@ -18,9 +18,9 @@ public class AutoTest extends LinearOpMode {
         // Wait for the game to start (driver presses START)
         waitForStart();
 
-        robot1.drivetrain.driveInches(.5, 4, 4, 10);
+        robot1.drivetrain.driveInches(.5, 1, 1, 10);
         robot1.collection.collect();
-        //robot1.drivetrain.driveInches();(.5, 2, -2, 10);
+        robot1.drivetrain.driveInches(.5, 1, -1, 10);
         sleep(200);
         robot1.catapult.autoLaunch();
         sleep(1000);
