@@ -68,6 +68,14 @@ public class PedroTesting extends LinearOpMode {
         return Paths.curve(oppositeFlowerShootingSpotPose, point3Control1, parkPose).linear(oppositeFlowerShootingSpotPose, parkPose);
     }
 
+    /**
+     * Run an auto routine that goes from:
+     * 1. The starting location
+     * 2. The close-by garden
+     * 3. A shooting spot near the opposite flower
+     * 4. Park
+     * @return A command that goes to each location
+     */
     private Command autoRoutine() {
         Command goToGarden = PedroCommands.follow(follower, startToGardenPath());
         Command goToOppositeFlower = PedroCommands.follow(follower, gardenToOppositeFlowerPath());
