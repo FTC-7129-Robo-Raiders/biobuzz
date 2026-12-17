@@ -17,12 +17,22 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
         DcMotor backLeftMotor = hardwareMap.dcMotor.get("backLeftMotor"); // 1
         DcMotor frontRightMotor = hardwareMap.dcMotor.get("frontRightMotor"); // 2
         DcMotor backRightMotor = hardwareMap.dcMotor.get("backRightMotor"); // 3
+        DcMotor Launch1 = hardwareMap.dcMotor.get("launch1"); //0
+        DcMotor Launch2 = hardwareMap.dcMotor.get("launch2"); //1
+        DcMotor collect = hardwareMap.dcMotor.get("collect"); //2
+
+
+
 
         // Reverse the left side motors. This may be wrong for your setup.
         // If your robot moves backwards when commanded to go forwards,
         // reverse the right side instead.
         frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        Launch1.setDirection(DcMotorSimple.Direction.REVERSE);
+        Launch2.setDirection(DcMotorSimple.Direction.FORWARD);
+        collect.setDirection(DcMotorSimple.Direction.REVERSE);
+
 
         // Initialize the IMU; adjust the orientation parameters to match your robot
         IMU imu = hardwareMap.get(IMU.class, "imu");
@@ -43,6 +53,17 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             double x = gamepad1.left_stick_x;
             double rx = gamepad1.right_stick_x;
 
+            if (gamepad1.y) {
+                Launch1.setPower(.25);
+                Launch2.setPower(.25);
+            } else {
+                stop();
+            }
+                if (gamepad1.right_bumper) {
+                    collect.setPower(1);
+                } else {
+                    stop();
+                }
             // Use the 'options' button to reset the zero angle on the robot
             if (gamepad1.options) {
                 imu.resetYaw();
