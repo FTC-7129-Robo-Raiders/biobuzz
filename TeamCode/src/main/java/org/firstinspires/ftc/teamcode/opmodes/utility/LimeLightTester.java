@@ -48,10 +48,10 @@ public class LimeLightTester extends LinearOpMode {
         } else {
             Pose3D botPose = limelightResult.getBotpose();
             double threshold = 3.0;
-            HiveCell hiveCell = AprilTags.getCellFromFiducialMarkers(getFiducialMarkers(limelightResult));
+            List<String> hiveCellNames = AprilTags.getVisibleCellNames(getFiducialMarkers(limelightResult));
             telemetry.addData("tx", getThresholdComparedNumber(limelightResult.getTx(), threshold));
             telemetry.addData("ty", getThresholdComparedNumber(limelightResult.getTy(), threshold));
-            telemetry.addData("hiveCell", hiveCell);
+            telemetry.addData("hiveCells", hiveCellNames);
             telemetry.addData("Bot pose", botPose.toString());
         }
         telemetry.update();
