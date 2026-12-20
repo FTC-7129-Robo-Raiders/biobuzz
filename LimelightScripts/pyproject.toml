@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robo_raiders_biobuzz_limelight_scripts"
+version = "1.0.0"
+description = "Scripts developed by FTC 7129 (Robo Raiders) for Limelight integration for the Biobuzz season"
+readme = "README.md"
+requires-python = ">=3.11"
+
+dependencies = [
+  "numpy ~= 1.25.0",
+  "opencv-python ~= 4.13.0",
+  "apriltag == 0.0.16",
+  "cmake ~= 4.5.0",
+]
+
+[tool.uv]
+override-dependencies = ["numpy>=1.25.0,<1.26.dev0"]

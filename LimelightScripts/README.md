@@ -1,0 +1,5 @@
+# Limelight Scripts
+This folder is used to develop Limelight scripts that can be used by the Limelight 3A. Because the Limelight 3A is a co-processor, the development process looks like:
+1. Develop the Limelight 3A script (e.g. [snap script](https://docs.limelightvision.io/docs/docs-limelight/pipeline-python/snapscript-pipelines)) within this subfolder
+2. Deploy the script as a Limelight pipeline to the Limelight device
+3. Integrate with that pipeline separately in our robot code. This requires referencing the pipeline in the Op Mode to initialize the Limelight and then providing any required configuration via the Limelight class's [updatePythonInputs function](https://docs.limelightvision.io/docs/docs-limelight/apis/ftc-programming#4-talking-to-python-snapscripts). Then, when reading results, transform the pipeline's output array into something useful in the robot's Java code.
