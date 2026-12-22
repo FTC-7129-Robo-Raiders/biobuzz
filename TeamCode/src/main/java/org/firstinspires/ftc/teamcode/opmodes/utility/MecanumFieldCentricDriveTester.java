@@ -8,33 +8,44 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
-import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @TeleOp(name = "Field-centric Mecanum Drive Tester", group = "Testing")
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
+    private DcMotor launch1;
+    private DcMotor launch2;
+    private final double startingFlywheelPower = 0.75;
+    private double desiredFlywheelPower;
+
+    private void setFlywheelPower(double power) {
+        desiredFlywheelPower = power;
+        launch1.setPower(desiredFlywheelPower);
+        launch2.setPower(desiredFlywheelPower);
+    }
+
+    private void adjustDesiredFlywheelPower(double adjustmentAmount) {
+        setFlywheelPower(desiredFlywheelPower + adjustmentAmount);
+    }
+
     @Override
     public void runOpMode() throws InterruptedException {
         DcMotor frontLeftMotor = hardwareMap.dcMotor.get("frontLeftMotor"); //0
         DcMotor backLeftMotor = hardwareMap.dcMotor.get("backLeftMotor"); // 1
         DcMotor frontRightMotor = hardwareMap.dcMotor.get("frontRightMotor"); // 2
         DcMotor backRightMotor = hardwareMap.dcMotor.get("backRightMotor"); // 3
-        DcMotor Launch1 = hardwareMap.dcMotor.get("launch1"); //0
-        DcMotor Launch2 = hardwareMap.dcMotor.get("launch2"); //1
+        launch1 = hardwareMap.dcMotor.get("launch1"); //0
+        launch2 = hardwareMap.dcMotor.get("launch2"); //1
         DcMotor collect = hardwareMap.dcMotor.get("collect"); //2
-        CRServo servo = hardwareMap.servo.get("axonturret");
-
-
-
+        CRServo servo = hardwareMap.crservo.get("axonturret");
 
         // Reverse the left side motors. This may be wrong for your setup.
         // If your robot moves backwards when commanded to go forwards,
         // reverse the right side instead.
         frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        Launch1.setDirection(DcMotorSimple.Direction.REVERSE);
-        Launch2.setDirection(DcMotorSimple.Direction.FORWARD);
+        launch1.setDirection(DcMotorSimple.Direction.REVERSE);
+        launch2.setDirection(DcMotorSimple.Direction.FORWARD);
         collect.setDirection(DcMotorSimple.Direction.REVERSE);
 
 
@@ -58,28 +69,31 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             double rx = gamepad1.right_stick_x;
 
             if (gamepad1.y) {
-                Launch1.setPower(.75);
-                Launch2.setPower(.75);
-            } else {
-                Launch1.setPower(0);
-                Launch2.setPower(0);
-
+                setFlywheelPower(startingFlywheelPower);
+            } else if (gamepad1.b) {
+                setFlywheelPower(0);
+            } else if (gamepad1.dpad_up) {
+                adjustDesiredFlywheelPower(0.05);
+            }  else if (gamepad1.dpad_down) {
+                adjustDesiredFlywheelPower(-0.05);
             }
-                if (gamepad1.right_bumper) {
-                    collect.setPower(1);
-                } else {
-                    collect.setPower(0);
-                }
-                if (gamepad1.x) {
-                    servo.setPower(1);
 
-                } else {
-                    servo.setPower(0);
-                }
+            if (gamepad1.right_bumper) {
+                collect.setPower(1);
+            } else {
+                collect.setPower(0);
+            }
+            if (gamepad1.x) {
+                servo.setPower(1);
+
+            } else {
+                servo.setPower(0);
+            }
             // Use the 'options' button to reset the zero angle on the robot
             if (gamepad1.options) {
                 imu.resetYaw();
             }
+            // Use the up/down d-pad buttons to increase or decrease the flywheel speed
 
             double botHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
