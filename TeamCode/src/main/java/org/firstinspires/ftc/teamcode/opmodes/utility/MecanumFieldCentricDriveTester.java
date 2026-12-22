@@ -3,10 +3,13 @@ package org.firstinspires.ftc.teamcode.opmodes.utility;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.hardware.Servo;
+
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @TeleOp(name = "Field-centric Mecanum Drive Tester", group = "Testing")
@@ -20,6 +23,7 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
         DcMotor Launch1 = hardwareMap.dcMotor.get("launch1"); //0
         DcMotor Launch2 = hardwareMap.dcMotor.get("launch2"); //1
         DcMotor collect = hardwareMap.dcMotor.get("collect"); //2
+        CRServo servo = hardwareMap.servo.get("axonturret");
 
 
 
@@ -54,15 +58,23 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             double rx = gamepad1.right_stick_x;
 
             if (gamepad1.y) {
-                Launch1.setPower(.25);
-                Launch2.setPower(.25);
+                Launch1.setPower(.75);
+                Launch2.setPower(.75);
             } else {
-                stop();
+                Launch1.setPower(0);
+                Launch2.setPower(0);
+
             }
                 if (gamepad1.right_bumper) {
                     collect.setPower(1);
                 } else {
-                    stop();
+                    collect.setPower(0);
+                }
+                if (gamepad1.x) {
+                    servo.setPower(1);
+
+                } else {
+                    servo.setPower(0);
                 }
             // Use the 'options' button to reset the zero angle on the robot
             if (gamepad1.options) {
