@@ -17,25 +17,27 @@ Pose-estimation overview:
     1. Detect tags and group accepted detections by cluster.
     2. Look up the known 3D sticker-corner coordinates for each tag.
     3. Undistort the observed image corners using the camera calibration.
-    4. Solve the cluster pose with planar PnP (IPPE), using all visible corners.
-    5. Transform TARGET_OFFSET from the cluster frame into the camera frame.
-    6. Compensate for camera pitch and calculate range/bearing/elevation.
+    4. Solve the cluster pose with planar PnP, using all visible corners.
+    5. Determine the center of the hive based on the location of the tags from the previous step. This
+       uses a known offset from the cluster tags' center to the center of the hive.
+    6. Compensate for camera pitch to calculate range/bearing/elevation to the target.
 
 Robot inputs (llrobot):
-    [0] 0 = use DEFAULT_ALLIANCE and CAM_PITCH from this script.
-        Nonzero = use llrobot[1] and llrobot[2].
+    [0] 0 = use default alliance and camera pitch from this script.
+        Nonzero = use llrobot[1] and llrobot[2] (and llrobot[3] if present).
     [1] Alliance filter: 0 = any, 1 = blue, 2 = red.
     [2] Camera pitch in degrees; positive means tilted upward.
         Outputs are corrected to a level frame, as if the camera were level.
+    [3] Optional overlay/readout toggle (nonzero = draw, 0 = skip drawing).
 
 If multiple allowed clusters are visible, the cluster containing the largest
-image-space tag is selected.
+image-space tag is selected (e.g. the closest tag)
 
 Outputs (llpython):
     [0] Cluster base ID (-1 if none)
-    [1] Number of accepted tags seen (0-4)
+    [1] Number of tags seen for the cluster (0-4)
     [2] Horizontal floor distance to the target point (inches)
-    [3] Bearing in degrees; positive = left, like the FTC SDK
+    [3] Bearing in degrees; "Bearing" refers to the angle of turn required to hit the target. Positive = left, Negative = right to match the FTC coordinate system
     [4] Target-point height relative to the camera lens (inches)
     [5] Elevation in degrees; positive = up
     [6] Sticker pitch in degrees
@@ -66,17 +68,15 @@ from apriltag import apriltag
 # reduce the maximum detection range. 1.0 = full resolution; 2.0 is a balance.
 _decimate_factor = 2.0
 
-# Draw the diagnostic readout on the camera stream?
-_should_draw_readout = True
-
 # Set to 1 if the Limelight is mounted upside down. The image is rotated for
 # analysis and rotated back after drawing. Also set Stream Orientation to
-# Upside-down in the Limelight settings.
+# upside-down in the Limelight settings.
 _camera_mounted_upside_down = 0
 
 # Defaults used when the robot is not sending runtime inputs.
 _default_alliance = 0  # 0 = any, 1 = blue, 2 = red
-_camera_pitch_in_degrees = 30.0  # Degrees; positive means tilted upward.
+_default_camera_pitch_in_degrees = 30.0  # Degrees; positive means tilted upward.
+_default_should_draw_outputs = True  # Draw readout by default
 
 # Point of interest relative to the cluster center, in the sticker coordinate
 # frame. x points toward higher tag IDs, y toward the red strip, and z into
@@ -98,9 +98,9 @@ _blue_cluster_ids = (38, 42)
 
 # Alliance code -> (display name, cluster IDs to track).
 _alliance_cluster_ids = {
-    0: ("ANY", _red_cluster_ids + _blue_cluster_ids),
-    1: ("BLUE", _blue_cluster_ids),
-    2: ("RED", _red_cluster_ids),
+    0: ("Any", _red_cluster_ids + _blue_cluster_ids),
+    1: ("Blue", _blue_cluster_ids),
+    2: ("Red", _red_cluster_ids),
 }
 
 # Map cluster IDs to names for easier comprehension/observability
@@ -164,11 +164,39 @@ _tag_object_corners = [
 ]
 
 # Initialize the detector once, rather than once per frame.
-detector = apriltag("tag36h11", threads=4, decimate=_decimate_factor)
+april_tag_detector = apriltag("tag36h11", threads=4, decimate=_decimate_factor)
 
 # Cache calibration matrices by image size to avoid rebuilding them per frame.
 _camera_matrix_cache = {}
 _camera_model_cache = {}
+
+
+# ---------------------------------------------------------------------------
+# Runtime settings
+# ---------------------------------------------------------------------------
+
+
+def get_runtime_settings(robot_settings):
+    """Get robot settings from either robot inputs or script defaults.
+
+    If the first argument is 0, that indicates using defaults (useful for testing).
+    If the first argument is not 0, that indicates caller-provided settings should be used.
+    """
+    if len(robot_settings) >= 4 and bool(robot_settings[0]):
+        alliance_code = int(robot_settings[1])
+        camera_pitch = float(robot_settings[2])
+        should_draw_outputs = bool(robot_settings[3])
+    else:
+        alliance_code = _default_alliance
+        camera_pitch = _default_camera_pitch_in_degrees
+        should_draw_outputs = _default_should_draw_outputs
+
+    alliance_name, tracked_clusters = _alliance_cluster_ids.get(
+        alliance_code,
+        _alliance_cluster_ids[0],
+    )
+
+    return alliance_name, tracked_clusters, camera_pitch, should_draw_outputs
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +218,7 @@ def camera_model(image_width, image_height):
     """
     Return (camera matrix, distortion coefficients) for the analyzed image.
 
-    When UPSIDE_DOWN is enabled, the analyzed image is rotated 180 degrees.
+    When _camera_mounted_upside_down is enabled, the analyzed image is rotated 180 degrees.
     This moves the principal point to the opposite side of the image and
     changes the signs of the tangential distortion coefficients (p1 and p2).
     """
@@ -217,15 +245,13 @@ def camera_model(image_width, image_height):
 
 def camera_to_level(vector, camera_pitch_radians):
     """
-    Convert a camera-frame vector into a level frame.
+    Adjust a 3D point or direction from the camera's tilted view to a flat,
+    floor-aligned view by undoing upward camera pitch.
 
-    Camera frame:
-        +x = right, +y = down, +z = forward
+    Input (camera frame): x = right, y = down, z = forward along the lens.
+    Output (level frame): x = right, y = up, z = forward parallel to the floor.
 
-    Level frame:
-        +x = right, +y = up, +z = forward
-
-    The camera's upward pitch is removed from the measured vector.
+    Assumes the camera has no sideways roll relative to the floor.
     """
     right = vector[0]
     up = -vector[1]
@@ -242,10 +268,13 @@ def camera_to_level(vector, camera_pitch_radians):
 
 def calculate_target_measurements(target_in_camera_frame, camera_pitch):
     """
-    Calculate range, bearing, height, and elevation for the target point.
+    Turn a 3D target point (in inches from the camera) into aiming numbers
+    relative to a flat, level floor:
 
-    The target point is first expressed in the level frame, compensating for
-    the camera's mounting pitch.
+    - horizontal_range: straight-line distance across the floor to the target
+    - bearing: left/right turn angle needed to face it (degrees, positive = left)
+    - height: how high the target is above or below the lens (inches)
+    - elevation: up/down tilt angle from the lens to the target (degrees, + = up)
     """
     pitch_radians = math.radians(camera_pitch)
 
@@ -263,13 +292,14 @@ def calculate_target_measurements(target_in_camera_frame, camera_pitch):
 
 def calculate_sticker_pitch(rotation_matrix, camera_pitch):
     """
-    Calculate the sticker's pitch from its orientation.
+    Find how far the sticker's printed face is tilted away from pointing
+    straight down, relative to a flat floor (in degrees).
 
-    The printed face points along the negative z-axis of the sticker frame.
-    Pitch is measured away from straight down, positive when tilted toward
-    the camera.
+    Positive means the face is tilted toward the camera; 0 means straight
+    down; 90 means facing straight forward (vertical).
     """
     sticker_normal = -rotation_matrix[:, 2]
+
     _, normal_up, normal_forward = camera_to_level(
         sticker_normal,
         math.radians(camera_pitch),
@@ -283,85 +313,71 @@ def calculate_sticker_pitch(rotation_matrix, camera_pitch):
 # ---------------------------------------------------------------------------
 
 
-def get_runtime_settings(llrobot):
-    """Get alliance and camera pitch from robot inputs or script defaults."""
-    if len(llrobot) >= 3 and llrobot[0] != 0:
-        alliance_code = int(llrobot[1])
-        camera_pitch = float(llrobot[2])
-    else:
-        alliance_code = _default_alliance
-        camera_pitch = _camera_pitch_in_degrees
-
-    alliance_name, tracked_clusters = _alliance_cluster_ids.get(
-        alliance_code,
-        _alliance_cluster_ids[0],
-    )
-
-    return alliance_name, tracked_clusters, camera_pitch
-
-
 def get_cluster_base_id(tag_id):
-    """Return the base ID for the four-tag cluster containing tag_id."""
+    """
+    Find the first (lowest) AprilTag ID in the 4-tag cluster that contains
+    tag_id.
+
+    Clusters start at ID 30 and step by 4 (30 to 33, 34 to 37, 38 to 41, 42 to 45).
+    E.g. tag 36 maps to cluster base ID 34, tag 45 maps to cluster base id 42, etc.
+    """
     return 30 + ((tag_id - 30) // 4) * 4
 
 
-def detect_clusters(gray_image, image, tracked_clusters):
+def _draw_tag_outline(image, image_corners, color_bgr, thickness):
+    """Draw a closed polygon around a single detected AprilTag in image space."""
+    cv2.polylines(
+        image,
+        [image_corners.astype(np.int32)],
+        isClosed=True,
+        color=color_bgr,
+        thickness=thickness,
+    )
+
+
+def detect_clusters(gray_image, image, tracked_clusters, draw_overlays=True):
     """
-    Detect accepted tags and group their object/image corners by cluster.
+    Find AprilTags belonging to the requested clusters, filter out low-confidence
+    reads, and group matching 3D/2D corner pairs for pose estimation.
+
+    Parameters:
+        gray_image: Grayscale frame passed to the AprilTag detector.
+        image: Color frame used only for optional debug outlines.
+        tracked_clusters: Cluster base IDs to keep (e.g., (30, 34) for Red).
+        draw_overlays: If True, draw orange outlines on rejected tags and
+            green outlines on accepted tags.
 
     Returns:
-        Dictionary:
-            cluster ID -> (list of 3D object-corner arrays,
-                           list of 2D image-corner arrays)
-
-    Accepted detections are outlined in green. Rejected detections are
-    outlined in orange so detection filtering can be inspected visually.
+        dict[int, tuple[list[np.ndarray], list[np.ndarray]]]:
+            Maps each cluster base ID to (object_corners_list, image_corners_list),
+            where each entry is a 4x3 (3D sticker) or 4x2 (2D pixel) corner array
+            for one visible tag.
     """
     clusters = {}
 
-    for detection in detector.detect(gray_image):
+    for detection in april_tag_detector.detect(gray_image):
         tag_id = detection["id"]
         cluster_id = get_cluster_base_id(tag_id)
 
         if cluster_id not in tracked_clusters:
             continue
 
-        image_corners = np.asarray(
-            detection["lb-rb-rt-lt"],
-            dtype=np.float32,
-        )
+        image_corners = np.asarray(detection["lb-rb-rt-lt"], dtype=np.float32)
 
-        detection_is_weak = (
-            detection["margin"] < _min_decision_margin
-            or detection["hamming"] > _max_hamming
-        )
-
-        if detection_is_weak:
-            cv2.polylines(
-                image,
-                [image_corners.astype(np.int32)],
-                True,
-                (0, 140, 255),
-                1,
-            )
+        is_weak_detection = detection["margin"] < _min_decision_margin or detection["hamming"] > _max_hamming
+        if is_weak_detection:
+            if draw_overlays:
+                _draw_tag_outline(image, image_corners, color_bgr=(0, 140, 255), thickness=1)
             continue
 
-        object_corners, detected_corners = clusters.setdefault(
-            cluster_id,
-            ([], []),
-        )
-
-        tag_index = tag_id - cluster_id
-        object_corners.append(_tag_object_corners[tag_index])
+        # Offset within the 4-tag cluster (0..3) selects that tag's known 3D corners.
+        tag_offset = tag_id - cluster_id
+        object_corners, detected_corners = clusters.setdefault(cluster_id, ([], []))
+        object_corners.append(_tag_object_corners[tag_offset])
         detected_corners.append(image_corners)
 
-        cv2.polylines(
-            image,
-            [image_corners.astype(np.int32)],
-            True,
-            (0, 255, 0),
-            2,
-        )
+        if draw_overlays:
+            _draw_tag_outline(image, image_corners, color_bgr=(0, 255, 0), thickness=2)
 
     return clusters
 
@@ -375,9 +391,7 @@ def select_closest_cluster(clusters):
     """
     return max(
         clusters,
-        key=lambda cluster_id: max(
-            cv2.contourArea(corners) for corners in clusters[cluster_id][1]
-        ),
+        key=lambda cluster_id: max(cv2.contourArea(corners) for corners in clusters[cluster_id][1]),
     )
 
 
@@ -424,7 +438,6 @@ def estimate_cluster_pose(object_corners, image_corners, camera_matrix, distorti
         return False, rotation_vector, translation
 
     if len(object_corners) > 1:
-        # Improve the pose using all corners from all visible tags.
         rotation_vector, translation = cv2.solvePnPRefineLM(
             all_object_points,
             normalized_image_points,
@@ -439,7 +452,7 @@ def estimate_cluster_pose(object_corners, image_corners, camera_matrix, distorti
 
 def calculate_target_point(rotation_matrix, translation):
     """
-    Transform TARGET_OFFSET from the cluster coordinate frame into the
+    Transform the target offset from the cluster coordinate frame into the
     camera coordinate frame.
     """
     return rotation_matrix @ np.array(_target_offset_from_cluster_center) + translation
@@ -452,13 +465,10 @@ def calculate_target_point(rotation_matrix, translation):
 
 def draw_readout(image, alliance, camera_pitch, output):
     """Draw a formatted summary of the llpython output in the lower-left."""
-    if not _should_draw_readout:
-        return
-
     image_scale = image.shape[1] / 640.0
     font = cv2.FONT_HERSHEY_SIMPLEX
     font_scale = 0.45 * image_scale
-    thickness = max(1, int(round(image_scale)))
+    thickness = max(1, round(image_scale))
 
     line_height = int(20 * image_scale)
     padding = int(8 * image_scale)
@@ -474,8 +484,6 @@ def draw_readout(image, alliance, camera_pitch, output):
         roll,
     ) = output
 
-    # Color the readout by the detected cluster's alliance. If no cluster is
-    # found, use the alliance filter selected by the robot.
     if cluster_id in _red_cluster_ids or (cluster_id < 0 and alliance == "RED"):
         color = _red_text_color
     elif cluster_id in _blue_cluster_ids or (cluster_id < 0 and alliance == "BLUE"):
@@ -484,26 +492,15 @@ def draw_readout(image, alliance, camera_pitch, output):
         color = _any_text_color
 
     def format_value(value, decimal_places, unit):
-        # Adding 0.0 after rounding prevents tiny negative values displaying
-        # as "-0.0".
         rounded_value = round(value, decimal_places) + 0.0
-        return "%+.*f %s" % (decimal_places, rounded_value, unit)
+        return f"{rounded_value:+.{decimal_places}f} {unit}"
 
     if cluster_id < 0:
-        header = "%s ALLIANCE  -  no cluster   cam pitch %+.1f" % (
-            alliance,
-            camera_pitch,
-        )
+        header = f"{alliance} ALLIANCE  -  no cluster   cam pitch {camera_pitch:+.1f}"
         rows = []
     else:
         orientation = "upright" if abs(roll) < 90 else "upside down"
-        header = "%s #%d   %d/4 tags   %s   cam pitch %+.1f" % (
-            _cluster_names[cluster_id],
-            cluster_id,
-            tag_count,
-            orientation,
-            camera_pitch,
-        )
+        header = f"{_cluster_names[cluster_id]} #{cluster_id}   {tag_count}/4 tags   {orientation}   cam pitch {camera_pitch:+.1f}"
 
         rows = [
             (
@@ -534,8 +531,6 @@ def draw_readout(image, alliance, camera_pitch, output):
             thickness,
         )[0][0]
 
-    # Column positions: first label, first value's right edge, second label,
-    # second value's right edge.
     column_positions = [
         0,
         int(128 * image_scale),
@@ -630,12 +625,13 @@ def draw_readout(image, alliance, camera_pitch, output):
         )
 
 
-def draw_cluster_pose(image, rotation_vector, translation, camera_matrix, distortion):
+def project_cluster_pose(rotation_vector, translation, camera_matrix, distortion):
     """
-    Draw the estimated cluster outline, cluster center, and target point.
+    Project the cluster outline, center, and target point into image space,
+    and compute image-space roll from the projected +x axis.
 
-    Returns the projected cluster outline, suitable for the pipeline's
-    contour output.
+    Returns:
+        (outline, center_xy, target_xy, roll)
     """
     projection_points = np.array(
         [
@@ -659,8 +655,6 @@ def draw_cluster_pose(image, rotation_vector, translation, camera_matrix, distor
     )[0].reshape(-1, 2)
 
     center_x, center_y = projected_points[0]
-
-    # Roll is the image-space angle of the cluster's +x direction.
     x_axis_point = projected_points[1]
     roll = math.degrees(
         math.atan2(
@@ -670,7 +664,14 @@ def draw_cluster_pose(image, rotation_vector, translation, camera_matrix, distor
     )
 
     outline = projected_points[3:].astype(np.int32).reshape(-1, 1, 2)
+    center_xy = (int(center_x), int(center_y))
+    target_xy = (int(projected_points[2, 0]), int(projected_points[2, 1]))
 
+    return outline, center_xy, target_xy, roll
+
+
+def draw_cluster_pose(image, outline, center_xy, target_xy):
+    """Draw the estimated cluster outline, cluster center, and target point."""
     cv2.polylines(
         image,
         [outline],
@@ -681,23 +682,20 @@ def draw_cluster_pose(image, rotation_vector, translation, camera_matrix, distor
 
     cv2.circle(
         image,
-        (int(center_x), int(center_y)),
+        center_xy,
         4,
         (255, 0, 255),
         1,
     )
 
-    target_x, target_y = projected_points[2]
     cv2.drawMarker(
         image,
-        (int(target_x), int(target_y)),
+        target_xy,
         (255, 0, 255),
         cv2.MARKER_CROSS,
         30,
         2,
     )
-
-    return outline, roll
 
 
 # ---------------------------------------------------------------------------
@@ -737,26 +735,23 @@ def process(image, llrobot):
     """Process one camera frame and return the selected cluster estimate."""
     gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    alliance, tracked_clusters, camera_pitch = get_runtime_settings(llrobot)
+    alliance, tracked_clusters, camera_pitch, should_draw_outputs = get_runtime_settings(llrobot)
 
-    # Detect tags, reject weak detections, and group accepted corners by
-    # cluster ID.
     clusters = detect_clusters(
         gray_image,
         image,
         tracked_clusters,
+        draw_overlays=should_draw_outputs,
     )
 
     if not clusters:
-        draw_readout(image, alliance, camera_pitch, _no_target_output)
+        if should_draw_outputs:
+            draw_readout(image, alliance, camera_pitch, _no_target_output)
         return np.array([[]]), image, _no_target_output
 
-    # If more than one cluster is visible, choose the one with the largest
-    # tag in the image (the original closest-cluster heuristic).
     target_cluster_id = select_closest_cluster(clusters)
     object_corners, image_corners = clusters[target_cluster_id]
 
-    # Estimate the cluster's 3D pose from all corners of its visible tags.
     intrinsic_matrix, distortion = camera_model(
         gray_image.shape[1],
         gray_image.shape[0],
@@ -770,24 +765,21 @@ def process(image, llrobot):
     )
 
     if not success:
-        draw_readout(image, alliance, camera_pitch, _no_target_output)
+        if should_draw_outputs:
+            draw_readout(image, alliance, camera_pitch, _no_target_output)
         return np.array([[]]), image, _no_target_output
 
-    # Translation is the cluster center in camera coordinates, in inches.
     translation = translation.ravel()
-
     rotation_matrix, _ = cv2.Rodrigues(rotation_vector)
 
-    # Transform the desired point (for example, the hive opening center)
-    # from the cluster coordinate frame into the camera coordinate frame.
     target_point = calculate_target_point(
         rotation_matrix,
         translation,
     )
 
-    # Calculate target measurements in a level coordinate frame.
     target_range, bearing, height, elevation = calculate_target_measurements(
-        target_point, camera_pitch
+        target_point,
+        camera_pitch,
     )
 
     sticker_pitch = calculate_sticker_pitch(
@@ -795,14 +787,15 @@ def process(image, llrobot):
         camera_pitch,
     )
 
-    # Draw the cluster and calculate its image-space roll.
-    outline, roll = draw_cluster_pose(
-        image,
+    outline, center_xy, target_xy, roll = project_cluster_pose(
         rotation_vector,
         translation,
         intrinsic_matrix,
         distortion,
     )
+
+    if should_draw_outputs:
+        draw_cluster_pose(image, outline, center_xy, target_xy)
 
     output = [
         target_cluster_id,
@@ -815,6 +808,7 @@ def process(image, llrobot):
         roll,
     ]
 
-    draw_readout(image, alliance, camera_pitch, output)
+    if should_draw_outputs:
+        draw_readout(image, alliance, camera_pitch, output)
 
     return outline, image, output

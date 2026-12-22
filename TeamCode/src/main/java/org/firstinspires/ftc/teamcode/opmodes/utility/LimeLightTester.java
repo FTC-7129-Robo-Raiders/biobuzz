@@ -1,27 +1,48 @@
+/**
+ * This is a utility OpMode for exploring integration of a Limelight
+ * into our robots. It explores the use of a snap script to identify
+ * April tag clusters and find the distance to the nearest relevant
+ * cluster. At the beginning of this file, there are values to configure for:
+ * 1. The team you are on. Use the "Red" team to find only Red clusters,
+ * the "Blue" team for Blue clusters, and the "Any" team to find any cluster.
+ * 2. The pitch of your Limelight expressed as degrees relative to the ground.
+ * See a1 in this diagram: https://docs.limelightvision.io/docs/docs-limelight/tutorials/tutorial-estimating-distance
+ */
 package org.firstinspires.ftc.teamcode.opmodes.utility;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.teamcode.calculators.AprilTags;
+import org.firstinspires.ftc.teamcode.types.Alliance;
 import org.firstinspires.ftc.teamcode.types.HiveCell;
+import org.firstinspires.ftc.teamcode.types.HiveCells;
+import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterLimelightAdapter;
+import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterMeasurements;
+import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterPipelineOutcome;
+import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterResult;
 
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Locale;
 
 @TeleOp(name= "LimeLightTester", group = "Testing")
 public class LimeLightTester extends LinearOpMode {
+    // Adjust these values for your alliance/robot configuration
+    private final Alliance alliance = Alliance.Any;
+    @SuppressWarnings("FieldCanBeLocal")
+    private final double limelightPitchInDegrees = 30;
+    @SuppressWarnings("FieldCanBeLocal")
+    private final int aprilTagClusterPipelineIndex = 3;
+
+    private final Locale locale = Locale.US;
     private Limelight3A limelight;
 
     private void initializeSubsystems() {
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML); // Use HTML to allow coloring text
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        limelight.pipelineSwitch(0);
+        limelight.setPollRateHz(100);
     }
 
     /**
@@ -31,42 +52,74 @@ public class LimeLightTester extends LinearOpMode {
     private String getThresholdComparedNumber(double value, double threshold) {
         // Green for success
         String color = Math.abs(value) < Math.abs(threshold) ? "#00A854" : "white";
-        return "<font color='" + color + "'>" + value + "</font>";
+        return String.format(locale, "<font color='%s'>%.4f</font>", color, value);
     }
 
-    private List<Integer> getFiducialMarkers(LLResult limelightResult) {
-        return limelightResult.getFiducialResults().stream()
-                .map(LLResultTypes.FiducialResult::getFiducialId)
-                .collect(Collectors.toList());
+    private String getFormattedCellDetails(int clusterBaseId, HiveCell hiveCell) {
+        if (hiveCell == null) {
+            return Integer.toString(clusterBaseId);
+        }
+        String color = hiveCell.alliance == Alliance.Blue ? "#0041C2" : "#B22222";
+        return String.format(locale, "<font color='%s'>%s (%d)</font>", color, hiveCell.name, clusterBaseId);
     }
 
-    private void recordLimelightResultTelemetry(LLResult limelightResult) {
-        if (limelightResult == null) {
-            telemetry.addLine("Limelight result is null");
-        } else if (!limelightResult.isValid()) {
-            telemetry.addLine("Limelight result is not valid");
+    private void recordLimelightResultTelemetry(AprilTagClusterResult limelightResult) {
+        // Debugging
+        LLResult rawResult = limelightResult.rawResult;
+        telemetry.addData("LL Result Null", rawResult == null);
+
+        if (limelightResult.outcome == AprilTagClusterPipelineOutcome.PipelineResultInvalid) {
+            telemetry.addLine("No targets located");
+            telemetry.addData("LLResult", limelightResult);
+        } else if (limelightResult.outcome == AprilTagClusterPipelineOutcome.PythonResultInvalid) {
+            telemetry.addLine("Python result is invalid");
+            telemetry.addData("LLResult", limelightResult);
         } else {
-            Pose3D botPose = limelightResult.getBotpose();
+            AprilTagClusterMeasurements measurements = limelightResult.measurements;
+            HiveCell hiveCell = HiveCells.getHiveCellFromTagId(measurements.clusterBaseId);
+            // Used for color-coding measures that have a desired threshold to be close to
             double threshold = 3.0;
-            List<String> hiveCellNames = AprilTags.getVisibleCellNames(getFiducialMarkers(limelightResult));
-            telemetry.addData("tx", getThresholdComparedNumber(limelightResult.getTx(), threshold));
-            telemetry.addData("ty", getThresholdComparedNumber(limelightResult.getTy(), threshold));
-            telemetry.addData("hiveCells", hiveCellNames);
-            telemetry.addData("Bot pose", botPose.toString());
+            telemetry.addData("Cluster", getFormattedCellDetails(measurements.clusterBaseId, hiveCell));
+            telemetry.addData("Target bearing", getThresholdComparedNumber(measurements.targetBearingInDegrees, threshold));
+            telemetry.addData("Range to target", measurements.rangeToTargetInInches);
+            telemetry.addData("Target height", measurements.targetHeightInInches);
+            telemetry.addData("Degree elevation to target", measurements.targetElevationInDegrees);
+            telemetry.addData("Sticker pitch in degrees", measurements.stickerPitchInDegrees);
+            telemetry.addData("Sticker roll in degrees", measurements.stickerRollInDegrees);
         }
         telemetry.update();
+    }
+
+    private void switchToSnapScriptPipeline() {
+        boolean switchedPipelines = limelight.pipelineSwitch(aprilTagClusterPipelineIndex);
+        if (switchedPipelines) {
+            telemetry.addLine(String.format(locale, "Switched to pipeline %d", aprilTagClusterPipelineIndex));
+        }
+        else {
+            LLStatus limelightStatus = limelight.getStatus();
+            telemetry.addLine(String.format("Failed to switch pipelines. LL status: %s", limelightStatus));
+        }
+        telemetry.update();
+        sleep(2000);
     }
 
     @Override
     public void runOpMode() throws InterruptedException {
         initializeSubsystems();
+        switchToSnapScriptPipeline();
+
+        limelight.start();
 
         waitForStart();
 
-        limelight.start();
+        AprilTagClusterLimelightAdapter aprilTagClusterAdapter = new AprilTagClusterLimelightAdapter(limelight);
+        aprilTagClusterAdapter.sendPipelineConfiguration(alliance, limelightPitchInDegrees, false);
+
         while (opModeIsActive()) {
-            LLResult limelightResult = limelight.getLatestResult();
+            AprilTagClusterResult limelightResult = aprilTagClusterAdapter.getClusterResult();
             recordLimelightResultTelemetry(limelightResult);
         }
+
+        limelight.stop();
     }
 }

@@ -16,5 +16,8 @@ dependencies = [
   "cmake ~= 4.5.0",
 ]
 
+[dependency-groups]
+dev = ["ruff>=0.17.8"]
+
 [tool.uv]
 override-dependencies = ["numpy>=1.25.0,<1.26.dev0"]
