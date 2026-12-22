@@ -4,28 +4,56 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @TeleOp(name = "Field-centric Mecanum Drive Tester", group = "Testing")
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
-    private DcMotor launch1;
-    private DcMotor launch2;
+    private DcMotorEx launch1;
+    private DcMotorEx launch2;
     private final double startingFlywheelPower = 0.75;
+    // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
+    // are read within a loop
+    private final ElapsedTime timeSinceVelocityChange = new ElapsedTime();
     private double desiredFlywheelPower;
+
+    /**
+     * Check if we're outside the debounce window for flywheel increment/decrement
+     * operations. This method exists to avoid reading a single up/down button press
+     * as multiple events; reading one button press multiple times causes too much
+     * increase/decrease in velocity
+     *
+     * @return True if a flywheel change is allowed, false otherwise
+     */
+    private boolean flywheelChangeAllowed() {
+        // There should be a 500 millisecond buffer between flywheel adjustments
+        return timeSinceVelocityChange.milliseconds() > 500;
+    }
 
     private void setFlywheelPower(double power) {
         desiredFlywheelPower = power;
         launch1.setPower(desiredFlywheelPower);
         launch2.setPower(desiredFlywheelPower);
+        timeSinceVelocityChange.reset();
     }
 
     private void adjustDesiredFlywheelPower(double adjustmentAmount) {
         setFlywheelPower(desiredFlywheelPower + adjustmentAmount);
+    }
+
+    private void recordTelemetry() {
+        telemetry.addData("desiredVelocity", desiredFlywheelPower);
+        telemetry.addData("launch1Power", launch1.getPower());
+        telemetry.addData("launch1Velocity", launch1.getVelocity());
+        telemetry.addData("launch2Power", launch2.getPower());
+        telemetry.addData("launch2Velocity", launch2.getVelocity());
+        telemetry.update();
     }
 
     @Override
@@ -34,8 +62,8 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
         DcMotor backLeftMotor = hardwareMap.dcMotor.get("backLeftMotor"); // 1
         DcMotor frontRightMotor = hardwareMap.dcMotor.get("frontRightMotor"); // 2
         DcMotor backRightMotor = hardwareMap.dcMotor.get("backRightMotor"); // 3
-        launch1 = hardwareMap.dcMotor.get("launch1"); //0
-        launch2 = hardwareMap.dcMotor.get("launch2"); //1
+        launch1 = hardwareMap.get(DcMotorEx.class, "launch1"); //0
+        launch2 = hardwareMap.get(DcMotorEx.class, "launch2"); //1
         DcMotor collect = hardwareMap.dcMotor.get("collect"); //2
         CRServo servo = hardwareMap.crservo.get("axonturret");
 
@@ -72,9 +100,9 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
                 setFlywheelPower(startingFlywheelPower);
             } else if (gamepad1.b) {
                 setFlywheelPower(0);
-            } else if (gamepad1.dpad_up) {
+            } else if (gamepad1.dpad_up && flywheelChangeAllowed()) {
                 adjustDesiredFlywheelPower(0.05);
-            }  else if (gamepad1.dpad_down) {
+            }  else if (gamepad1.dpad_down && flywheelChangeAllowed()) {
                 adjustDesiredFlywheelPower(-0.05);
             }
 
@@ -122,6 +150,8 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             backLeftMotor.setPower(backLeftPower * speedMagnifier);
             frontRightMotor.setPower(frontRightPower * speedMagnifier);
             backRightMotor.setPower(backRightPower * speedMagnifier);
+
+            recordTelemetry();
         }
     }
 }
