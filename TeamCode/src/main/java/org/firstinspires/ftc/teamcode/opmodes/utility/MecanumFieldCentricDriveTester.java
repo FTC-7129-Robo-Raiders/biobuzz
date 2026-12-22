@@ -17,11 +17,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
     private DcMotorEx launch1;
     private DcMotorEx launch2;
-    private final double startingFlywheelPower = 0.75;
+    private final double startingFlywheelVelocity = 1620;
+    private double desiredFlywheelVelocity;
     // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
     // are read within a loop
     private final ElapsedTime timeSinceVelocityChange = new ElapsedTime();
-    private double desiredFlywheelPower;
 
     /**
      * Check if we're outside the debounce window for flywheel increment/decrement
@@ -36,22 +36,20 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
         return timeSinceVelocityChange.milliseconds() > 500;
     }
 
-    private void setFlywheelPower(double power) {
-        desiredFlywheelPower = power;
-        launch1.setPower(desiredFlywheelPower);
-        launch2.setPower(desiredFlywheelPower);
+    private void setFlywheelVelocity(double velocity) {
+        desiredFlywheelVelocity = velocity;
+        launch1.setVelocity(desiredFlywheelVelocity);
+        launch2.setVelocity(desiredFlywheelVelocity);
         timeSinceVelocityChange.reset();
     }
 
-    private void adjustDesiredFlywheelPower(double adjustmentAmount) {
-        setFlywheelPower(desiredFlywheelPower + adjustmentAmount);
+    private void adjustFlywheelVelocity(double adjustmentAmount) {
+        setFlywheelVelocity(desiredFlywheelVelocity + adjustmentAmount);
     }
 
     private void recordTelemetry() {
-        telemetry.addData("desiredVelocity", desiredFlywheelPower);
-        telemetry.addData("launch1Power", launch1.getPower());
+        telemetry.addData("desiredFlywheelVelocity", desiredFlywheelVelocity);
         telemetry.addData("launch1Velocity", launch1.getVelocity());
-        telemetry.addData("launch2Power", launch2.getPower());
         telemetry.addData("launch2Velocity", launch2.getVelocity());
         telemetry.update();
     }
@@ -97,13 +95,13 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             double rx = gamepad1.right_stick_x;
 
             if (gamepad1.y) {
-                setFlywheelPower(startingFlywheelPower);
+                setFlywheelVelocity(startingFlywheelVelocity);
             } else if (gamepad1.b) {
-                setFlywheelPower(0);
+                setFlywheelVelocity(0);
             } else if (gamepad1.dpad_up && flywheelChangeAllowed()) {
-                adjustDesiredFlywheelPower(0.05);
+                adjustFlywheelVelocity(25);
             }  else if (gamepad1.dpad_down && flywheelChangeAllowed()) {
-                adjustDesiredFlywheelPower(-0.05);
+                adjustFlywheelVelocity(-25);
             }
 
             if (gamepad1.right_bumper) {
@@ -111,12 +109,15 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             } else {
                 collect.setPower(0);
             }
+
             if (gamepad1.x) {
                 servo.setPower(1);
-
+            } else if (gamepad1.a) {
+              servo.setPower(-1);
             } else {
                 servo.setPower(0);
             }
+
             // Use the 'options' button to reset the zero angle on the robot
             if (gamepad1.options) {
                 imu.resetYaw();
