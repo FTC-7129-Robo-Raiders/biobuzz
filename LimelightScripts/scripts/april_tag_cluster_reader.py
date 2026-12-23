@@ -49,8 +49,10 @@ Bearing convention:
 
 All angles, inputs, and outputs are in degrees (not radians).
 
-Source from Rocket Robotics, FTC 21615 and modified with readability improvements by Robo Raiders, FTC 7129
+Originally created by Rocket Robotics, FTC 21615
 Copyright (c) 2026 Maxim Vanier
+Modified with usablity/readability improvements by Robo Raiders, FTC 7129
+Copyright (c) 2026 FTC 7129 RoboRaiders
 SPDX-License-Identifier: MIT
 """
 
