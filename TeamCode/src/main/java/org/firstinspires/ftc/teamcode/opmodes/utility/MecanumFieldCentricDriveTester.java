@@ -17,7 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
     private DcMotorEx launch1;
     private DcMotorEx launch2;
-    private final double startingFlywheelVelocity = 1620;
+    private final double startingFlywheelVelocity = 1440;
     private double desiredFlywheelVelocity;
     // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
     // are read within a loop
