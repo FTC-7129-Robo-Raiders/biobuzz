@@ -15,6 +15,8 @@ public class FlywheelPIDF extends OpMode {
 
     public DcMotorEx flywheelMotor;
 
+    public DcMotorEx collect;
+
     public double highVelocity = 1500;
 
     public double lowVelocity = 900;
@@ -33,6 +35,7 @@ public class FlywheelPIDF extends OpMode {
 
     @Override
     public void init() {
+        collect = hardwareMap.get(DcMotorEx.class, "collect");
         flywheelMotor = hardwareMap.get(DcMotorEx.class, "motor");
         flywheelMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flywheelMotor.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -41,12 +44,19 @@ public class FlywheelPIDF extends OpMode {
         flywheelMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
         telemetry.addLine("Init complete");
     }
-//7:35
+
     @Override
     public void loop() {
         //get all our gamepad commands
         // set target velocity
         // update telemetry
+
+        if(gamepad1.right_bumper) {
+            collect.setPower(-1);
+
+        } else {
+            collect.setPower(0);
+        }
 
         if(gamepad1.yWasPressed()) {
             if (curTargetVelocity == highVelocity) {
@@ -82,10 +92,9 @@ public class FlywheelPIDF extends OpMode {
         double error = curTargetVelocity - curVelocity;
 
         telemetry.addData("Target Velocity", curTargetVelocity);
-        telemetry.addData("Current Velocity", "%.2F", curVelocity);
-        telemetry.addData("---------------------------");
-        telemetry.addData("Tuning P", "%.4F (D-PAD U/D)", P);
-        telemetry.addData("Tuning F", "%.4F (D-PAD L/R)", F);
+        telemetry.addData("Current Velocity", "%.2f", curVelocity);
+        telemetry.addData("Tuning P", "%.4f (D-PAD U/D)", P);
+        telemetry.addData("Tuning F", "%.4f (D-PAD L/R)", F);
         telemetry.addData("Step Size", "%.4f, (B Button)", stepSizes[stepIndex]);
 
 }
