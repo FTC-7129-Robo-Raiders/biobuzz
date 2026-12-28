@@ -7,11 +7,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcore.internal.files.DataLogger;
-import org.apache.commons.lang3.ArrayUtils;
+import org.firstinspires.ftc.teamcode.telemetry.TimeSeriesLogger;
 
-import java.io.IOException;
-import java.util.Arrays;
 import java.util.Map;
 
 @TeleOp(name = "Dual Horizontal Flywheel Tester", group = "Testing")
@@ -20,9 +17,6 @@ public class DualHorizontalFlywheelTester extends LinearOpMode {
     // Track the desired velocity of the flywheel; this allows incrementing/decrementing
     // the velocity and also measuring the difference between actual and desired velocity
     private double desiredFlywheelVelocity;
-    // Logging captured in CSV for more in-depth analysis
-    private DataLogger dataLogger;
-    private final ElapsedTime elapsedRuntime = new ElapsedTime();
     private final String[] telemetryFields = {
         "desiredFlywheelVelocity",
         "leftFlywheelVelocity",
@@ -30,6 +24,8 @@ public class DualHorizontalFlywheelTester extends LinearOpMode {
         "rightFlywheelVelocity",
         "rightFlywheelTotalTicks",
     };
+    // Logging captured in a file for more in-depth analysis
+    private TimeSeriesLogger timeSeriesLogger;
     // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
     // are read within a loop
     private final ElapsedTime timeSinceVelocityChange = new ElapsedTime();
@@ -37,19 +33,6 @@ public class DualHorizontalFlywheelTester extends LinearOpMode {
     private static final double baselineVelocity = 2200;
     // How much to bump the velocity up or down when changing speeds
     private static final double velocityAdjustmentAmount = 50;
-
-    /**
-     * Initialize the data logger so it can capture telemetry over time
-     */
-    private void initializeDataLogger() {
-        try {
-            dataLogger = new DataLogger("dual_flywheel_test_log");
-            String[] csvHeader = ArrayUtils.addFirst(telemetryFields, "runtimeInMillis");
-            dataLogger.addHeaderLine(csvHeader);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to initialize the Data Logger", e);
-        }
-    }
 
     private DcMotorEx initializeFlywheel(String deviceName) {
         DcMotorEx flywheel = hardwareMap.get(DcMotorEx.class, deviceName);
@@ -130,49 +113,39 @@ public class DualHorizontalFlywheelTester extends LinearOpMode {
         telemetryData.forEach((key, value) -> telemetry.addData(key, value));
     }
 
-    private void addTelemetryDataToDatalog(Map<String, Object> telemetryData) {
-        Object[] dataLine = Arrays.stream(telemetryFields).map(telemetryData::get).toArray();
-        dataLine = ArrayUtils.addFirst(dataLine, elapsedRuntime.milliseconds());
-        try {
-            dataLogger.addDataLine(dataLine);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to send data to the Data Logger", e);
-        }
-    }
-
     /**
      * Record telemetry for the flywheel so we can observe actual
      * and desired flywheel velocities
      */
     private void recordFlywheelTelemetry() {
-        int leftFlywheelTotalTicks = leftFlywheel.getCurrentPosition();
-        int rightFlywheelTotalTicks = rightFlywheel.getCurrentPosition();
         // Record telemetry for the current Flywheel velocity and the desired velocity
         Map<String, Object> telemetryData = Map.of(
             "leftFlywheelVelocity", leftFlywheel.getVelocity(),
-            "leftFlywheelTotalTicks", leftFlywheelTotalTicks,
+            "leftFlywheelTotalTicks", leftFlywheel.getCurrentPosition(),
             "rightFlywheelVelocity", rightFlywheel.getVelocity(),
-            "rightFlywheelTotalTicks", rightFlywheelTotalTicks,
+            "rightFlywheelTotalTicks", rightFlywheel.getCurrentPosition(),
             "desiredFlywheelVelocity", desiredFlywheelVelocity
         );
         addTelemetryDataToDriverStation(telemetryData);
         telemetry.update();
 
-        addTelemetryDataToDatalog(telemetryData);
+        timeSeriesLogger.addTelemetryData(telemetryData);
     }
 
     @Override
     public void runOpMode() {
-        initializeDataLogger();
+        timeSeriesLogger = new TimeSeriesLogger("dual_flywheel_test_log", telemetryFields);
         initializeSubsystems();
 
         waitForStart();
 
+        // Start the run timer here so that pre-start time isn't tracked
+        timeSeriesLogger.resetRunTimer();
         while (opModeIsActive()) {
             processGamepadInputForFlywheel();
             recordFlywheelTelemetry();
         }
 
-        dataLogger.close();
+        timeSeriesLogger.close();
     }
 }

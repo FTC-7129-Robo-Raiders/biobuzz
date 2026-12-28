@@ -17,6 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
     private DcMotorEx launch1;
     private DcMotorEx launch2;
+    @SuppressWarnings("FieldCanBeLocal")
     private final double startingFlywheelVelocity = 1440;
     private double desiredFlywheelVelocity;
     // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
@@ -122,7 +123,6 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             if (gamepad1.options) {
                 imu.resetYaw();
             }
-            // Use the up/down d-pad buttons to increase or decrease the flywheel speed
 
             double botHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
