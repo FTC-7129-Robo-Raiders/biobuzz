@@ -12,6 +12,9 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.telemetry.TimeSeriesLogger;
+
+import java.util.Map;
 
 @TeleOp(name = "Robot 2 Teleop", group = "Robot 2")
 public class Teleop extends LinearOpMode {
@@ -23,6 +26,13 @@ public class Teleop extends LinearOpMode {
     // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
     // are read within a loop
     private final ElapsedTime timeSinceVelocityChange = new ElapsedTime();
+    // Time-series logging objects
+    private TimeSeriesLogger timeSeriesLogger;
+    private final String[] telemetryFields = {
+        "desiredFlywheelVelocity",
+        "launch1Velocity",
+        "launch2Velocity",
+    };
 
     /**
      * Check if we're outside the debounce window for flywheel increment/decrement
@@ -50,13 +60,23 @@ public class Teleop extends LinearOpMode {
 
     private void recordTelemetry() {
         telemetry.addData("desiredFlywheelVelocity", desiredFlywheelVelocity);
-        telemetry.addData("launch1Velocity", launch1.getVelocity());
-        telemetry.addData("launch2Velocity", launch2.getVelocity());
+        double launch1Velocity = launch1.getVelocity();
+        telemetry.addData("launch1Velocity", launch1Velocity);
+        double launch2Velocity = launch2.getVelocity();
+        telemetry.addData("launch2Velocity", launch2Velocity);
         telemetry.update();
+
+        timeSeriesLogger.addTelemetryData(Map.of(
+                "desiredFlywheelVelocity", desiredFlywheelVelocity,
+                "launch1Velocity", launch1Velocity,
+                "launch2Velocity", launch2Velocity
+        ));
     }
 
     @Override
     public void runOpMode() throws InterruptedException {
+        timeSeriesLogger = new TimeSeriesLogger("robot2_flywheel_log", telemetryFields);
+
         DcMotor frontLeftMotor = hardwareMap.dcMotor.get("frontLeftMotor"); //0
         DcMotor backLeftMotor = hardwareMap.dcMotor.get("backLeftMotor"); // 1
         DcMotor frontRightMotor = hardwareMap.dcMotor.get("frontRightMotor"); // 2
@@ -88,6 +108,8 @@ public class Teleop extends LinearOpMode {
         waitForStart();
 
         if (isStopRequested()) return;
+
+        timeSeriesLogger.resetRunTimer();
 
         while (opModeIsActive()) {
             // The Y stick value is reversed so negate it here
@@ -154,5 +176,7 @@ public class Teleop extends LinearOpMode {
 
             recordTelemetry();
         }
+
+        timeSeriesLogger.close();
     }
 }
