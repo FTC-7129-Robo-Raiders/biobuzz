@@ -89,6 +89,8 @@ public class Teleop extends LinearOpMode {
         // Reverse the left side motors. This may be wrong for your setup.
         // If your robot moves backwards when commanded to go forwards,
         // reverse the right side instead.
+
+
         frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         launch1.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -113,6 +115,8 @@ public class Teleop extends LinearOpMode {
 
         while (opModeIsActive()) {
             // The Y stick value is reversed so negate it here
+
+
             double y = -gamepad1.left_stick_y;
             double x = gamepad1.left_stick_x;
             double rx = gamepad1.right_stick_x;
@@ -165,6 +169,11 @@ public class Teleop extends LinearOpMode {
             double backLeftPower = (rotY - rotX + rx) / denominator;
             double frontRightPower = (rotY - rotX - rx) / denominator;
             double backRightPower = (rotY + rotX - rx) / denominator;
+
+            frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            backLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            frontRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            backRightMotor   .setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
             // The speed magnifier allows throttling the robot so that
             // it doesn't move too fast for the human operator
