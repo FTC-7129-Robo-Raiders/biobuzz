@@ -10,7 +10,6 @@
  */
 package org.firstinspires.ftc.teamcode.opmodes.utility;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -24,8 +23,10 @@ import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterLimelightAd
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterMeasurements;
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterPipelineOutcome;
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterResult;
+import org.firstinspires.ftc.teamcode.utilities.RetryUtility;
 
 import java.util.Locale;
+import java.util.function.Function;
 
 @TeleOp(name= "LimeLightTester", group = "Testing")
 public class LimeLightTester extends LinearOpMode {
@@ -42,6 +43,7 @@ public class LimeLightTester extends LinearOpMode {
     private void initializeSubsystems() {
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML); // Use HTML to allow coloring text
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        telemetry.setMsTransmissionInterval(11);
         limelight.setPollRateHz(100);
     }
 
@@ -64,10 +66,6 @@ public class LimeLightTester extends LinearOpMode {
     }
 
     private void recordLimelightResultTelemetry(AprilTagClusterResult limelightResult) {
-        // Debugging
-        LLResult rawResult = limelightResult.rawResult;
-        telemetry.addData("LL Result Null", rawResult == null);
-
         if (limelightResult.outcome == AprilTagClusterPipelineOutcome.PipelineResultInvalid) {
             telemetry.addLine("No targets located");
             telemetry.addData("LLResult", limelightResult);
@@ -90,7 +88,7 @@ public class LimeLightTester extends LinearOpMode {
         telemetry.update();
     }
 
-    private void switchToSnapScriptPipeline() {
+    private boolean switchToSnapScriptPipeline() {
         boolean switchedPipelines = limelight.pipelineSwitch(aprilTagClusterPipelineIndex);
         if (switchedPipelines) {
             telemetry.addLine(String.format(locale, "Switched to pipeline %d", aprilTagClusterPipelineIndex));
@@ -100,20 +98,23 @@ public class LimeLightTester extends LinearOpMode {
             telemetry.addLine(String.format("Failed to switch pipelines. LL status: %s", limelightStatus));
         }
         telemetry.update();
-        sleep(2000);
+        return switchedPipelines;
     }
 
     @Override
     public void runOpMode() throws InterruptedException {
         initializeSubsystems();
-        switchToSnapScriptPipeline();
+        try {
+            RetryUtility.retry(5, 100, this::switchToSnapScriptPipeline, Function.identity());
+        } catch (Exception ex) {
+            throw new RuntimeException("Failed to switch to snap script pipeline", ex);
+        }
 
         limelight.start();
-
-        waitForStart();
-
         AprilTagClusterLimelightAdapter aprilTagClusterAdapter = new AprilTagClusterLimelightAdapter(limelight);
         aprilTagClusterAdapter.sendPipelineConfiguration(alliance, limelightPitchInDegrees, false);
+
+        waitForStart();
 
         while (opModeIsActive()) {
             AprilTagClusterResult limelightResult = aprilTagClusterAdapter.getClusterResult();

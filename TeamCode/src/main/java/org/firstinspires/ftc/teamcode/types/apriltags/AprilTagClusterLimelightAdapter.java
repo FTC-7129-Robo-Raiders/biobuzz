@@ -21,11 +21,11 @@ public class AprilTagClusterLimelightAdapter {
      * @param alliance The alliance to get the numeric code for
      * @return The numeric code for the provided alliance
      */
-    private int getAllianceNumericValue(Alliance alliance) {
+    private double getAllianceNumericValue(Alliance alliance) {
         switch (alliance) {
-            case Any: return 0;
-            case Blue: return 1;
-            case Red: return 2;
+            case Any: return 0.0;
+            case Blue: return 1.0;
+            case Red: return 2.0;
             default: throw new RuntimeException("Unknown alliance provided: " + alliance);
         }
     }
@@ -58,8 +58,8 @@ public class AprilTagClusterLimelightAdapter {
      */
     public AprilTagClusterResult getClusterResult() {
         LLResult limelightResult = limelight.getLatestResult();
-        if (limelightResult == null || !limelightResult.isValid()) {
-            return new AprilTagClusterResult(AprilTagClusterPipelineOutcome.PipelineResultInvalid, limelightResult);
+        if (limelightResult == null) {
+            return new AprilTagClusterResult(AprilTagClusterPipelineOutcome.PipelineResultInvalid, null);
         }
 
         double[] pythonResults = limelightResult.getPythonOutput();
