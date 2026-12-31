@@ -39,12 +39,14 @@ public class LimeLightTester extends LinearOpMode {
 
     private final Locale locale = Locale.US;
     private Limelight3A limelight;
+    // Used to avoid sending telemetry when the frame didn't actually update from the Limelight
+    private double latestFrameTimestamp;
 
     private void initializeSubsystems() {
         telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML); // Use HTML to allow coloring text
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        telemetry.setMsTransmissionInterval(11);
-        limelight.setPollRateHz(100);
+        telemetry.setMsTransmissionInterval(50);
+        limelight.setPollRateHz(50);
     }
 
     /**
@@ -77,6 +79,8 @@ public class LimeLightTester extends LinearOpMode {
             HiveCell hiveCell = HiveCells.getHiveCellFromTagId(measurements.clusterBaseId);
             // Used for color-coding measures that have a desired threshold to be close to
             double threshold = 3.0;
+            telemetry.addData("Limelight timestamp", limelightResult.rawResult.getTimestamp());
+            telemetry.addData("Limelight pipeline index", limelightResult.rawResult.getPipelineIndex());
             telemetry.addData("Cluster", getFormattedCellDetails(measurements.clusterBaseId, hiveCell));
             telemetry.addData("Target bearing", getThresholdComparedNumber(measurements.targetBearingInDegrees, threshold));
             telemetry.addData("Range to target", measurements.rangeToTargetInInches);
@@ -104,12 +108,12 @@ public class LimeLightTester extends LinearOpMode {
     @Override
     public void runOpMode() throws InterruptedException {
         initializeSubsystems();
+
         try {
-            RetryUtility.retry(5, 100, this::switchToSnapScriptPipeline, Function.identity());
+            RetryUtility.retry(5, 2000, this::switchToSnapScriptPipeline, Function.identity());
         } catch (Exception ex) {
             throw new RuntimeException("Failed to switch to snap script pipeline", ex);
         }
-
         limelight.start();
         AprilTagClusterLimelightAdapter aprilTagClusterAdapter = new AprilTagClusterLimelightAdapter(limelight);
         aprilTagClusterAdapter.sendPipelineConfiguration(alliance, limelightPitchInDegrees, false);
@@ -118,7 +122,13 @@ public class LimeLightTester extends LinearOpMode {
 
         while (opModeIsActive()) {
             AprilTagClusterResult limelightResult = aprilTagClusterAdapter.getClusterResult();
-            recordLimelightResultTelemetry(limelightResult);
+            if (limelightResult.rawResult != null) {
+                double currentFrameTimestamp = limelightResult.rawResult.getTimestamp();
+                if (currentFrameTimestamp != latestFrameTimestamp) {
+                    recordLimelightResultTelemetry(limelightResult);
+                    latestFrameTimestamp = currentFrameTimestamp;
+                }
+            }
         }
 
         limelight.stop();

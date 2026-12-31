@@ -68,7 +68,7 @@ from apriltag import apriltag
 
 # Image shrink factor used during tag detection. Higher values are faster but
 # reduce the maximum detection range. 1.0 = full resolution; 2.0 is a balance.
-_decimate_factor = 2.0
+_decimate_factor = 4.0
 
 # Set to 1 if the Limelight is mounted upside down. The image is rotated for
 # analysis and rotated back after drawing. Also set Stream Orientation to
