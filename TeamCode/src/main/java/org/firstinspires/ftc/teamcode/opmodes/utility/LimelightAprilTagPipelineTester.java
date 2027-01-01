@@ -74,6 +74,9 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
                         ClusterHorizontalOffsetEstimate clusterCenterEstimate = AprilTagClusterCenterEstimator.estimateCenter(hiveCellsWithFiducialResult);
                         addHiveCellTelemetry(hiveCellsWithFiducialResult, clusterCenterEstimate);
 
+                        // TODO - use the results to to drive the servo towards the target.
+                        //  This could be simple adjustment per loop or use a PID controller
+                        //  for quicker adjustment
                     }
                     telemetry.update();
                 }

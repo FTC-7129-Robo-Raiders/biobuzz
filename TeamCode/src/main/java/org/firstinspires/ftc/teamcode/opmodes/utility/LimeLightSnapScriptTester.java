@@ -109,6 +109,10 @@ public class LimeLightSnapScriptTester extends LinearOpMode {
                 if (currentFrameTimestamp != latestFrameTimestamp) {
                     recordLimelightResultTelemetry(limelightResult);
                     latestFrameTimestamp = currentFrameTimestamp;
+
+                    // TODO - use the limelightResult.measurements.targetBearingInDegrees
+                    //  to drive the servo towards the target. This could be simple adjustment
+                    //  per loop or use a PID controller for quicker adjustment
                 }
             }
         }
