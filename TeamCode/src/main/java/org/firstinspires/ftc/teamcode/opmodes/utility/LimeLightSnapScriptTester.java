@@ -10,7 +10,6 @@
  */
 package org.firstinspires.ftc.teamcode.opmodes.utility;
 
-import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -23,15 +22,15 @@ import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterLimelightAd
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterMeasurements;
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterPipelineOutcome;
 import org.firstinspires.ftc.teamcode.types.apriltags.AprilTagClusterResult;
-import org.firstinspires.ftc.teamcode.utilities.RetryUtility;
+import org.firstinspires.ftc.teamcode.utilities.LimelightPipelineSwitcher;
 
+import java.util.Arrays;
 import java.util.Locale;
-import java.util.function.Function;
 
-@TeleOp(name= "LimeLightTester", group = "Testing")
-public class LimeLightTester extends LinearOpMode {
+@TeleOp(name= "LimeLightSnapScriptTester", group = "Testing")
+public class LimeLightSnapScriptTester extends LinearOpMode {
     // Adjust these values for your alliance/robot configuration
-    private final Alliance alliance = Alliance.Any;
+    private final Alliance alliance = Alliance.Blue;
     @SuppressWarnings("FieldCanBeLocal")
     private final double limelightPitchInDegrees = 30;
     @SuppressWarnings("FieldCanBeLocal")
@@ -73,6 +72,7 @@ public class LimeLightTester extends LinearOpMode {
             telemetry.addData("LLResult", limelightResult);
         } else if (limelightResult.outcome == AprilTagClusterPipelineOutcome.PythonResultInvalid) {
             telemetry.addLine("Python result is invalid");
+            telemetry.addData("Python result", Arrays.toString(limelightResult.rawResult.getPythonOutput()));
             telemetry.addData("LLResult", limelightResult);
         } else {
             AprilTagClusterMeasurements measurements = limelightResult.measurements;
@@ -87,34 +87,16 @@ public class LimeLightTester extends LinearOpMode {
             telemetry.addData("Target height", measurements.targetHeightInInches);
             telemetry.addData("Degree elevation to target", measurements.targetElevationInDegrees);
             telemetry.addData("Sticker pitch in degrees", measurements.stickerPitchInDegrees);
-            telemetry.addData("Sticker roll in degrees", measurements.stickerRollInDegrees);
         }
         telemetry.update();
-    }
-
-    private boolean switchToSnapScriptPipeline() {
-        boolean switchedPipelines = limelight.pipelineSwitch(aprilTagClusterPipelineIndex);
-        if (switchedPipelines) {
-            telemetry.addLine(String.format(locale, "Switched to pipeline %d", aprilTagClusterPipelineIndex));
-        }
-        else {
-            LLStatus limelightStatus = limelight.getStatus();
-            telemetry.addLine(String.format("Failed to switch pipelines. LL status: %s", limelightStatus));
-        }
-        telemetry.update();
-        return switchedPipelines;
     }
 
     @Override
     public void runOpMode() throws InterruptedException {
         initializeSubsystems();
 
-        try {
-            RetryUtility.retry(5, 2000, this::switchToSnapScriptPipeline, Function.identity());
-        } catch (Exception ex) {
-            throw new RuntimeException("Failed to switch to snap script pipeline", ex);
-        }
         limelight.start();
+        LimelightPipelineSwitcher.switchToPipelineWithRetry(limelight, aprilTagClusterPipelineIndex, telemetry);
         AprilTagClusterLimelightAdapter aprilTagClusterAdapter = new AprilTagClusterLimelightAdapter(limelight);
         aprilTagClusterAdapter.sendPipelineConfiguration(alliance, limelightPitchInDegrees, false);
 

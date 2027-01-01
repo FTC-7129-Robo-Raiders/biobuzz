@@ -63,7 +63,7 @@ public class AprilTagClusterLimelightAdapter {
         }
 
         double[] pythonResults = limelightResult.getPythonOutput();
-        if (pythonResults == null || pythonResults.length < 8 || pythonResults[0] < 0) {
+        if (pythonResults == null || pythonResults.length < 7 || pythonResults[0] < 0) {
             return new AprilTagClusterResult(AprilTagClusterPipelineOutcome.PythonResultInvalid, limelightResult);
         }
 

@@ -68,7 +68,7 @@ from apriltag import apriltag
 
 # Image shrink factor used during tag detection. Higher values are faster but
 # reduce the maximum detection range. 1.0 = full resolution; 2.0 is a balance.
-_decimate_factor = 4.0
+_decimate_factor = 1.0
 
 # Set to 1 if the Limelight is mounted upside down. The image is rotated for
 # analysis and rotated back after drawing. Also set Stream Orientation to
@@ -627,7 +627,13 @@ def draw_readout(image, alliance, camera_pitch, output):
         )
 
 
-def project_cluster_pose(rotation_vector, translation, camera_matrix, distortion):
+def project_cluster_pose(
+    rotation_vector,
+    translation,
+    camera_matrix,
+    distortion,
+    include_overlays=True,
+):
     """
     Project the cluster outline, center, and target point into image space,
     and compute image-space roll from the projected +x axis.
@@ -635,6 +641,32 @@ def project_cluster_pose(rotation_vector, translation, camera_matrix, distortion
     Returns:
         (outline, center_xy, target_xy, roll)
     """
+    if not include_overlays:
+        axis_points = np.array(
+            [
+                [0, 0, 0],  # Cluster center
+                [1, 0, 0],  # Point along +x, used for roll
+            ],
+            dtype=np.float32,
+        )
+        projected_axis = cv2.projectPoints(
+            axis_points,
+            rotation_vector,
+            translation,
+            camera_matrix,
+            distortion,
+        )[0].reshape(-1, 2)
+
+        center_x, center_y = projected_axis[0]
+        x_axis_point = projected_axis[1]
+        roll = math.degrees(
+            math.atan2(
+                -(x_axis_point[1] - center_y),
+                x_axis_point[0] - center_x,
+            )
+        )
+        return np.array([[]]), None, None, roll
+
     projection_points = np.array(
         [
             [0, 0, 0],  # Cluster center
@@ -794,6 +826,7 @@ def process(image, llrobot):
         translation,
         intrinsic_matrix,
         distortion,
+        include_overlays=should_draw_outputs,
     )
 
     if should_draw_outputs:

@@ -13,9 +13,8 @@ public class AprilTagClusterMeasurements {
     public final double targetHeightInInches;
     public final double targetElevationInDegrees;
     public final double stickerPitchInDegrees;
-    public final double stickerRollInDegrees;
 
-    public AprilTagClusterMeasurements(int clusterBaseId, int tagCount, double rangeToTargetInInches, double targetBearingInDegrees, double targetHeightInInches, double targetElevationInDegrees, double stickerPitchInDegrees, double stickerRollInDegrees) {
+    public AprilTagClusterMeasurements(int clusterBaseId, int tagCount, double rangeToTargetInInches, double targetBearingInDegrees, double targetHeightInInches, double targetElevationInDegrees, double stickerPitchInDegrees) {
         this.clusterBaseId = clusterBaseId;
         this.tagCount = tagCount;
         this.rangeToTargetInInches = rangeToTargetInInches;
@@ -23,7 +22,6 @@ public class AprilTagClusterMeasurements {
         this.targetHeightInInches = targetHeightInInches;
         this.targetElevationInDegrees = targetElevationInDegrees;
         this.stickerPitchInDegrees = stickerPitchInDegrees;
-        this.stickerRollInDegrees = stickerRollInDegrees;
     }
 
     public String clusterName() {
@@ -49,8 +47,7 @@ public class AprilTagClusterMeasurements {
             pythonMeasurements[3],
             pythonMeasurements[4],
             pythonMeasurements[5],
-            pythonMeasurements[6],
-            pythonMeasurements[7]
+            pythonMeasurements[6]
         );
     }
 }
