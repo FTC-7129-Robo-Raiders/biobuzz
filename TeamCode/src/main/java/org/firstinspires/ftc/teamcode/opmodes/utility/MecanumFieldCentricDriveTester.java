@@ -3,28 +3,78 @@ package org.firstinspires.ftc.teamcode.opmodes.utility;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @TeleOp(name = "Field-centric Mecanum Drive Tester", group = "Testing")
 public class MecanumFieldCentricDriveTester extends LinearOpMode {
-    private DcMotor getInitializedDriveMotor(HardwareMap hardwareMap, String deviceName, DcMotorSimple.Direction motorDirection) {
-        DcMotor motor = hardwareMap.get(DcMotor.class, deviceName);
-        motor.setDirection(motorDirection);
-        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        return motor;
+    private DcMotorEx launch1;
+    private DcMotorEx launch2;
+    @SuppressWarnings("FieldCanBeLocal")
+    private final double startingFlywheelVelocity = 1440;
+    private double desiredFlywheelVelocity;
+    // Used to avoid incrementing/decrementing too quickly when multiple up/down keypresses
+    // are read within a loop
+    private final ElapsedTime timeSinceVelocityChange = new ElapsedTime();
+
+    /**
+     * Check if we're outside the debounce window for flywheel increment/decrement
+     * operations. This method exists to avoid reading a single up/down button press
+     * as multiple events; reading one button press multiple times causes too much
+     * increase/decrease in velocity
+     *
+     * @return True if a flywheel change is allowed, false otherwise
+     */
+    private boolean flywheelChangeAllowed() {
+        // There should be a 500 millisecond buffer between flywheel adjustments
+        return timeSinceVelocityChange.milliseconds() > 500;
+    }
+
+    private void setFlywheelVelocity(double velocity) {
+        desiredFlywheelVelocity = velocity;
+        launch1.setVelocity(desiredFlywheelVelocity);
+        launch2.setVelocity(desiredFlywheelVelocity);
+        timeSinceVelocityChange.reset();
+    }
+
+    private void adjustFlywheelVelocity(double adjustmentAmount) {
+        setFlywheelVelocity(desiredFlywheelVelocity + adjustmentAmount);
+    }
+
+    private void recordTelemetry() {
+        telemetry.addData("desiredFlywheelVelocity", desiredFlywheelVelocity);
+        telemetry.addData("launch1Velocity", launch1.getVelocity());
+        telemetry.addData("launch2Velocity", launch2.getVelocity());
+        telemetry.update();
     }
 
     @Override
-    public void runOpMode() {
-        DcMotor frontLeftMotor = getInitializedDriveMotor(hardwareMap,"frontLeftMotor", DcMotorSimple.Direction.REVERSE);
-        DcMotor backLeftMotor = getInitializedDriveMotor(hardwareMap,"backLeftMotor", DcMotorSimple.Direction.REVERSE);
-        DcMotor frontRightMotor = getInitializedDriveMotor(hardwareMap,"frontRightMotor", DcMotorSimple.Direction.FORWARD);
-        DcMotor backRightMotor = getInitializedDriveMotor(hardwareMap,"backRightMotor", DcMotorSimple.Direction.FORWARD);
+    public void runOpMode() throws InterruptedException {
+        DcMotor frontLeftMotor = hardwareMap.dcMotor.get("frontLeftMotor"); //0
+        DcMotor backLeftMotor = hardwareMap.dcMotor.get("backLeftMotor"); // 1
+        DcMotor frontRightMotor = hardwareMap.dcMotor.get("frontRightMotor"); // 2
+        DcMotor backRightMotor = hardwareMap.dcMotor.get("backRightMotor"); // 3
+        launch1 = hardwareMap.get(DcMotorEx.class, "launch1"); //0
+        launch2 = hardwareMap.get(DcMotorEx.class, "launch2"); //1
+        DcMotor collect = hardwareMap.dcMotor.get("collect"); //2
+        CRServo servo = hardwareMap.crservo.get("axonturret");
+
+        // Reverse the left side motors. This may be wrong for your setup.
+        // If your robot moves backwards when commanded to go forwards,
+        // reverse the right side instead.
+        frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        launch1.setDirection(DcMotorSimple.Direction.REVERSE);
+        launch2.setDirection(DcMotorSimple.Direction.FORWARD);
+        collect.setDirection(DcMotorSimple.Direction.REVERSE);
+
 
         // Initialize the IMU; adjust the orientation parameters to match your robot
         IMU imu = hardwareMap.get(IMU.class, "imu");
@@ -44,6 +94,30 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             double y = -gamepad1.left_stick_y;
             double x = gamepad1.left_stick_x;
             double rx = gamepad1.right_stick_x;
+
+            if (gamepad1.y) {
+                setFlywheelVelocity(startingFlywheelVelocity);
+            } else if (gamepad1.b) {
+                setFlywheelVelocity(0);
+            } else if (gamepad1.dpad_up && flywheelChangeAllowed()) {
+                adjustFlywheelVelocity(25);
+            }  else if (gamepad1.dpad_down && flywheelChangeAllowed()) {
+                adjustFlywheelVelocity(-25);
+            }
+
+            if (gamepad1.right_bumper) {
+                collect.setPower(1);
+            } else {
+                collect.setPower(0);
+            }
+
+            if (gamepad1.x) {
+                servo.setPower(1);
+            } else if (gamepad1.a) {
+              servo.setPower(-1);
+            } else {
+                servo.setPower(0);
+            }
 
             // Use the 'options' button to reset the zero angle on the robot
             if (gamepad1.options) {
@@ -77,6 +151,8 @@ public class MecanumFieldCentricDriveTester extends LinearOpMode {
             backLeftMotor.setPower(backLeftPower * speedMagnifier);
             frontRightMotor.setPower(frontRightPower * speedMagnifier);
             backRightMotor.setPower(backRightPower * speedMagnifier);
+
+            recordTelemetry();
         }
     }
 }
