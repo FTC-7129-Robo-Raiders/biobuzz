@@ -5,7 +5,9 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.calculators.AprilTagClusterCenterEstimator;
+import org.firstinspires.ftc.teamcode.telemetry.TelemetryHelpers;
 import org.firstinspires.ftc.teamcode.types.Alliance;
 import org.firstinspires.ftc.teamcode.types.ClusterHorizontalOffsetEstimate;
 import org.firstinspires.ftc.teamcode.types.HiveCellWithFiducialResults;
@@ -18,7 +20,7 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
     // Switch alliance to test different filters; this OpMode assumes
     // blue is pipeline 0 and red is pipeline 1
     @SuppressWarnings("FieldCanBeLocal")
-    private final Alliance alliance = Alliance.Red;
+    private final Alliance alliance = Alliance.Blue;
     private Limelight3A limelight;
     private int invalidResultCounter = 0;
 
@@ -43,17 +45,15 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
         );
         telemetry.addData(
                 String.format("%s: cluster center degrees", hiveCellWithFiducialResults.hiveCell.name),
-                clusterCenterEstimate.txClusterDeg
-        );
-        telemetry.addData(
-                String.format("%s: cluster center inches", hiveCellWithFiducialResults.hiveCell.name),
-                clusterCenterEstimate.lateralOffsetIn
+                TelemetryHelpers.getThresholdComparedNumber(clusterCenterEstimate.txClusterDeg, 3)
         );
     }
 
 
     @Override
     public void runOpMode() throws InterruptedException {
+        // HTML formatting allows colored output
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML);
         initLimelight();
 
         waitForStart();

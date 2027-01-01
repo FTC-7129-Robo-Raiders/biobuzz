@@ -15,6 +15,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.telemetry.TelemetryHelpers;
 import org.firstinspires.ftc.teamcode.types.Alliance;
 import org.firstinspires.ftc.teamcode.types.HiveCell;
 import org.firstinspires.ftc.teamcode.types.HiveCells;
@@ -27,7 +28,7 @@ import org.firstinspires.ftc.teamcode.utilities.LimelightPipelineSwitcher;
 import java.util.Arrays;
 import java.util.Locale;
 
-@TeleOp(name= "LimeLightSnapScriptTester", group = "Testing")
+@TeleOp(name = "LimeLightSnapScriptTester", group = "Testing")
 public class LimeLightSnapScriptTester extends LinearOpMode {
     // Adjust these values for your alliance/robot configuration
     private final Alliance alliance = Alliance.Blue;
@@ -46,16 +47,6 @@ public class LimeLightSnapScriptTester extends LinearOpMode {
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         telemetry.setMsTransmissionInterval(50);
         limelight.setPollRateHz(50);
-    }
-
-    /**
-     * Get a number represented as colored HTML. If the number is less than the threshold,
-     * color it green. If it is above the threshold color it white
-     */
-    private String getThresholdComparedNumber(double value, double threshold) {
-        // Green for success
-        String color = Math.abs(value) < Math.abs(threshold) ? "#00A854" : "white";
-        return String.format(locale, "<font color='%s'>%.4f</font>", color, value);
     }
 
     private String getFormattedCellDetails(int clusterBaseId, HiveCell hiveCell) {
@@ -82,7 +73,10 @@ public class LimeLightSnapScriptTester extends LinearOpMode {
             telemetry.addData("Limelight timestamp", limelightResult.rawResult.getTimestamp());
             telemetry.addData("Limelight pipeline index", limelightResult.rawResult.getPipelineIndex());
             telemetry.addData("Cluster", getFormattedCellDetails(measurements.clusterBaseId, hiveCell));
-            telemetry.addData("Target bearing", getThresholdComparedNumber(measurements.targetBearingInDegrees, threshold));
+            telemetry.addData(
+                    "Target bearing",
+                    TelemetryHelpers.getThresholdComparedNumber(measurements.targetBearingInDegrees, threshold)
+            );
             telemetry.addData("Range to target", measurements.rangeToTargetInInches);
             telemetry.addData("Target height", measurements.targetHeightInInches);
             telemetry.addData("Degree elevation to target", measurements.targetElevationInDegrees);
