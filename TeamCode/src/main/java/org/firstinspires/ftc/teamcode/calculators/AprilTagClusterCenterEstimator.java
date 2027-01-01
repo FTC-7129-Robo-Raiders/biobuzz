@@ -8,8 +8,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.teamcode.types.ClusterHorizontalOffsetEstimate;
 import org.firstinspires.ftc.teamcode.types.HiveCellWithFiducialResults;
 
-import java.util.Optional;
-
 /**
  * This calculator is used to take Limelight results and information about the hive
  * to estimate the center of a given April tag cluster
@@ -27,38 +25,38 @@ public class AprilTagClusterCenterEstimator {
 
         for (FiducialResult tag : hiveCellWithFiducialResults.fiducialResults) {
             int id = tag.getFiducialId();
-            double offsetIn = hiveCellWithFiducialResults.hiveCell.getOffsetInInchesFromClusterCenterForTag(id);
+            double offsetInInches = hiveCellWithFiducialResults.hiveCell.getOffsetInInchesFromClusterCenterForTag(id);
 
-            Pose3D camPose = tag.getTargetPoseCameraSpace();
-            double zIn;
-            double xIn;
-            double effectiveOffsetIn = offsetIn;
+            Pose3D targetPose = tag.getTargetPoseCameraSpace();
+            double zInInches;
+            double xInInches;
+            double effectiveOffsetIn = offsetInInches;
 
-            if (camPose != null && camPose.getPosition() != null) {
-                Position pos = camPose.getPosition();
-                zIn = metersToInches(pos.z);
-                xIn = metersToInches(pos.x);
+            if (targetPose != null && targetPose.getPosition() != null) {
+                Position pos = targetPose.getPosition();
+                zInInches = metersToInches(pos.z);
+                xInInches = metersToInches(pos.x);
 
-                YawPitchRollAngles orient = camPose.getOrientation();
-                if (orient != null) {
-                    double tagYawRad = Math.toRadians(orient.getYaw());
-                    effectiveOffsetIn = offsetIn * Math.cos(tagYawRad);
+                YawPitchRollAngles targetOrientation = targetPose.getOrientation();
+                if (targetOrientation != null) {
+                    double yawInRadians = Math.toRadians(targetOrientation.getYaw());
+                    effectiveOffsetIn = offsetInInches * Math.cos(yawInRadians);
                 }
             } else {
                 double txRad = Math.toRadians(tag.getTargetXDegrees());
                 double ta = tag.getTargetArea();
                 if (ta <= 1e-6 || Double.isNaN(ta)) continue;
-                zIn = estimateDepthFromAreaIn(ta);
-                xIn = zIn * Math.tan(txRad);
+                zInInches = estimateTargetZInInchesFromArea(ta);
+                xInInches = zInInches * Math.tan(txRad);
             }
 
-            if (Double.isNaN(xIn) || Double.isNaN(zIn) || zIn <= 1.0) continue;
+            if (Double.isNaN(xInInches) || Double.isNaN(zInInches) || zInInches <= 1.0) continue;
 
-            double weight = 1.0 / (zIn * zIn);
-            double impliedCenterX = xIn - effectiveOffsetIn;
+            double weight = 1.0 / (zInInches * zInInches);
+            double impliedCenterX = xInInches - effectiveOffsetIn;
 
             weightedCenterX += weight * impliedCenterX;
-            weightedDepthZ += weight * zIn;
+            weightedDepthZ += weight * zInInches;
             totalWeight += weight;
             tagsUsed++;
         }
@@ -74,7 +72,13 @@ public class AprilTagClusterCenterEstimator {
         return new ClusterHorizontalOffsetEstimate(avgCenterX, avgDepthZ, txClusterDeg, tagsUsed);
     }
 
-    private static double estimateDepthFromAreaIn(double ta) {
+    /**
+     * Fallback method when full 3d targeting not available; estimate the depth of a target
+     * based on the area it takes up on the camera
+     * @param ta The ta (area) value for the target
+     * @return An estimate of the z distance (depth) of the target in inches
+     */
+    private static double estimateTargetZInInchesFromArea(double ta) {
         // TODO - calibrate this constant using observed depth from area on mounted camera
         final double area_depth_conversion_factor = 120.0;
         return area_depth_conversion_factor / Math.sqrt(ta);

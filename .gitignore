@@ -83,3 +83,7 @@ lint/tmp/
 # Python venv files
 .venv/
 *.egg-info/
+
+# IDE files
+.vscode/
+.metals/
