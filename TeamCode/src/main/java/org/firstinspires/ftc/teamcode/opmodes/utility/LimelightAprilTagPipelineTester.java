@@ -5,6 +5,9 @@
  * At the beginning of this file, there is a value to configure for the team you are on.
  * Use the "Red" team to find only Red clusters, the "Blue" team for Blue clusters, and
  * the "Any" team to find any cluster.
+
+ * Note: This OpMode works best when the April tag pipeline on the limelight has 3d targeting
+ * enabled
  */
 
 package org.firstinspires.ftc.teamcode.opmodes.utility;
