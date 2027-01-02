@@ -1,3 +1,12 @@
+/**
+ * This is a utility OpMode for exploring integration of a Limelight
+ * into our robots. It explores the use of April tag pipelines and
+ * Java code to find the center of the located April tag clusters
+ * At the beginning of this file, there is a value to configure for the team you are on.
+ * Use the "Red" team to find only Red clusters, the "Blue" team for Blue clusters, and
+ * the "Any" team to find any cluster.
+ */
+
 package org.firstinspires.ftc.teamcode.opmodes.utility;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
