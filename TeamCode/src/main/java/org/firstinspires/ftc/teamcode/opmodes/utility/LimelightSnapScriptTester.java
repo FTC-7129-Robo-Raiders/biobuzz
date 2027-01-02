@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.Locale;
 
 @TeleOp(name = "LimeLightSnapScriptTester", group = "Testing")
-public class LimeLightSnapScriptTester extends LinearOpMode {
+public class LimelightSnapScriptTester extends LinearOpMode {
     // Adjust these values for your alliance/robot configuration
     private final Alliance alliance = Alliance.Blue;
     @SuppressWarnings("FieldCanBeLocal")

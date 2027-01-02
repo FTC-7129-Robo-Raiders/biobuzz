@@ -6,18 +6,18 @@ package org.firstinspires.ftc.teamcode.types;
  */
 public class ClusterHorizontalOffsetEstimate {
     // + right, - left from camera axis
-    public double lateralOffsetIn;
+    public double lateralOffsetInInches;
     // Forward distance to cluster plane
-    public double averageDepthIn;
+    public double forwardDistanceToClusterInInches;
     // Angle to feed into heading P/PID
-    public double txClusterDeg;
+    public double degreesToCluster;
     // How many tags were used to calculate this estimate?
     public int tagsUsed;
 
-    public ClusterHorizontalOffsetEstimate(double lateralOffsetIn, double averageDepthIn, double txClusterDeg, int tagsUsed) {
-        this.lateralOffsetIn = lateralOffsetIn;
-        this.averageDepthIn = averageDepthIn;
-        this.txClusterDeg = txClusterDeg;
+    public ClusterHorizontalOffsetEstimate(double lateralOffsetInInches, double forwardDistanceToClusterInInches, double degreesToCluster, int tagsUsed) {
+        this.lateralOffsetInInches = lateralOffsetInInches;
+        this.forwardDistanceToClusterInInches = forwardDistanceToClusterInInches;
+        this.degreesToCluster = degreesToCluster;
         this.tagsUsed = tagsUsed;
     }
 }
