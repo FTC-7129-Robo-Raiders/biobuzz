@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.calculators.AprilTagClusterCenterEstimator;
+import org.firstinspires.ftc.teamcode.calculators.ServoAdjustmentCalculator;
 import org.firstinspires.ftc.teamcode.telemetry.TelemetryHelpers;
 import org.firstinspires.ftc.teamcode.types.Alliance;
 import org.firstinspires.ftc.teamcode.types.ClusterHorizontalOffsetEstimate;
@@ -33,20 +34,6 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.start();
         LimelightPipelineSwitcher.switchToPipelineWithRetry(limelight, getPipelineIndex(), telemetry);
-    }
-
-    /**
-     * Emulate the command that would be given to our servo; replace with real implementation
-     * when we have the limelight mounted on a turret
-     *
-     * @param degreesToCluster How many degrees from the camera to the cluster center
-     * @return A string representing how to move the camera to center on the cluster
-     */
-    private String getCameraMovementDirection(double degreesToCluster) {
-        if (Math.abs(degreesToCluster) < acceptableDegreesToClusterCenter) {
-            return "No adjustment";
-        }
-        return degreesToCluster < 0 ? "Turn left" : "Turn right";
     }
 
     private String getHivePrefixedTelemetry(String hiveCellName, String telemetryLabel) {
@@ -88,7 +75,7 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
                     }
                 } else {
                     HiveCellWithFiducialResults[] hiveCellsWithFiducialResults =
-                            HiveCellWithFiducialResults.getAllHiveCellsWithFiducialResults(result);
+                            HiveCellWithFiducialResults.getAllHiveCellsWithFiducialResults(result, alliance);
                     for (HiveCellWithFiducialResults hiveCellsWithFiducialResult : hiveCellsWithFiducialResults) {
                         ClusterHorizontalOffsetEstimate clusterCenterEstimate = AprilTagClusterCenterEstimator.estimateCenter(hiveCellsWithFiducialResult);
                         addHiveCellTelemetry(hiveCellsWithFiducialResult, clusterCenterEstimate);
@@ -97,10 +84,14 @@ public class LimelightAprilTagPipelineTester extends LinearOpMode {
                         //  This could be simple adjustment per loop or use a PID controller
                         //  for quicker adjustment. For now, just log out which direction the
                         //  camera should move
-                        String cameraMovementDirection = getCameraMovementDirection(clusterCenterEstimate.degreesToCluster);
+                        String servoMovementDirection = ServoAdjustmentCalculator.getServoMovementDirection(
+                                clusterCenterEstimate.degreesToCluster,
+                                acceptableDegreesToClusterCenter,
+                                false
+                        );
                         telemetry.addData(
-                                getHivePrefixedTelemetry(hiveCellsWithFiducialResult.hiveCell.name, "camera movement direction"),
-                                cameraMovementDirection
+                                getHivePrefixedTelemetry(hiveCellsWithFiducialResult.hiveCell.name, "servo movement direction"),
+                                TelemetryHelpers.getTargetComparedString(servoMovementDirection, ServoAdjustmentCalculator.noAdjustment)
                         );
                     }
                     telemetry.update();

@@ -15,6 +15,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.calculators.ServoAdjustmentCalculator;
 import org.firstinspires.ftc.teamcode.telemetry.TelemetryHelpers;
 import org.firstinspires.ftc.teamcode.types.Alliance;
 import org.firstinspires.ftc.teamcode.types.HiveCell;
@@ -81,6 +82,16 @@ public class LimelightSnapScriptTester extends LinearOpMode {
             telemetry.addData("Target height", measurements.targetHeightInInches);
             telemetry.addData("Degree elevation to target", measurements.targetElevationInDegrees);
             telemetry.addData("Sticker pitch in degrees", measurements.stickerPitchInDegrees);
+            // Temporary until servo is wired up
+            String servoMovementDirection = ServoAdjustmentCalculator.getServoMovementDirection(
+                    limelightResult.measurements.targetBearingInDegrees,
+                    3.0,
+                    true
+            );
+            telemetry.addData(
+                    "Servo movement direction",
+                    TelemetryHelpers.getTargetComparedString(servoMovementDirection, ServoAdjustmentCalculator.noAdjustment)
+            );
         }
         telemetry.update();
     }
@@ -104,9 +115,10 @@ public class LimelightSnapScriptTester extends LinearOpMode {
                     recordLimelightResultTelemetry(limelightResult);
                     latestFrameTimestamp = currentFrameTimestamp;
 
-                    // TODO - use the limelightResult.measurements.targetBearingInDegrees
-                    //  to drive the servo towards the target. This could be simple adjustment
-                    //  per loop or use a PID controller for quicker adjustment
+                    // TODO - use the results to to drive the servo towards the target.
+                    //  This could be simple adjustment per loop or use a PID controller
+                    //  for quicker adjustment. For now, just log out which direction the
+                    //  camera should move
                 }
             }
         }

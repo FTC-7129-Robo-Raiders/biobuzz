@@ -30,12 +30,30 @@ public class HiveCells {
             new int[]{42, 43, 44, 45}
     );
 
+    public static final HiveCell[] redHiveCells = new HiveCell[]{
+            HiveCells.redScoring,
+            HiveCells.redAudience,
+    };
+
+    public static final HiveCell[] blueHiveCells = new HiveCell[]{
+            HiveCells.blueScoring,
+            HiveCells.blueAudience,
+    };
+
     public static final HiveCell[] allHiveCells = new HiveCell[]{
             HiveCells.redScoring,
             HiveCells.redAudience,
             HiveCells.blueScoring,
             HiveCells.blueAudience,
     };
+
+    public static HiveCell[] getHiveCellsForAlliance(Alliance alliance) {
+        switch (alliance) {
+            case Red: return redHiveCells;
+            case Blue: return blueHiveCells;
+            default: return allHiveCells;
+        }
+    }
 
     /**
      * An optimization to make lookup of tag id to hive cell fast (e.g. important when called in OpMode loops)
